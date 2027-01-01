@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fynlo - Expense tracker</title>
+  <meta name="claude:search" content="Fynlo, a personal expense tracker in rupees. Add, edit, search and delete expenses by category, set a monthly budget, and see a monthly summary with a pie chart of categories and a bar chart of six months. Charcoal page with rounded, glossy glass panes over a molten orange glow that grows as the budget is used. Also called a budget tracker or spending log.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- 0. BACKGROUND: a glow that grows as you use your budget, curved rims of light and thin rings -->
+  <div class="backdrop" aria-hidden="true"><i id="glow"></i><i class="rim one"></i><i class="rim two"></i><i class="lines"></i></div>
+
+  <!-- 1. HEADER: page name and month switcher -->
+  <header class="glass top">
+    <h1>Fynlo</h1>
+    <label class="fileButton importButton">Import CSV
+      <input id="importCsv" type="file" accept=".csv,text/csv">
+    </label>
+    <nav class="months" aria-label="Choose month">
+      <button id="prevMonth" type="button" aria-label="Previous month">&larr;</button>
+      <strong id="monthName" aria-live="polite"></strong>
+      <button id="nextMonth" type="button" aria-label="Next month">&rarr;</button>
+    </nav>
+  </header>
+
+  <p id="sampleNote" class="glass sample" hidden>
+    <span>These are sample expenses. They disappear when you add your first one.</span>
+    <button id="clearSample" type="button">Clear them now</button>
+  </p>
+
+  <main>
+    <!-- 2. MONTHLY SUMMARY and the ADD form, side by side -->
+    <section class="overview">
+      <div class="glass summary">
+        <div class="spent">
+          <div class="spentText">
+            <h2>Spent this month</h2>
+            <p id="total" class="big"></p>
+            <p id="compare"></p>
+          </div>
+          <!-- Glass orb: the liquid rises as the budget is used -->
+          <div id="orb" class="orb" role="img">
+            <div class="liquid">
+              <svg class="wave back" viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10 Q50 -6 100 10 T200 10 T300 10 T400 10 V20 H0Z"/></svg>
+              <svg class="wave" viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10 Q50 -6 100 10 T200 10 T300 10 T400 10 V20 H0Z"/></svg>
+            </div>
+            <strong id="orbText"></strong>
+          </div>
+        </div>
+        <div class="budget">
+          <span id="budgetText"></span>
+          <label>Monthly budget (₹)
+            <input id="budget" type="number" min="0" step="100" inputmode="numeric" placeholder="Not set">
+          </label>
+        </div>
+
+        <dl>
+          <div><dt>Daily average</dt><dd id="average"></dd></div>
+          <div><dt>Top category</dt><dd id="topCategory"></dd></div>
+          <div><dt>Expenses</dt><dd id="count"></dd></div>
+        </dl>
+      </div>
+
+      <form id="form" class="glass panel">
+        <h2 id="formTitle">Add an expense</h2>
+        <label class="wide">Amount (₹)
+          <input id="amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required placeholder="0.00">
+        </label>
+        <label>Category
+          <select id="category" required></select>
+        </label>
+        <label>Date
+          <input id="date" type="date" required>
+        </label>
+        <label class="wide">Note
+          <input id="note" type="text" maxlength="80" placeholder="What was it for?">
+        </label>
+        <div class="wide actions">
+          <button id="submit" class="primary" type="submit">Add expense</button>
+          <button id="cancelEdit" type="button" hidden>Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="charts">
+    <!-- 3. PIE CHART: JavaScript draws inside the empty svg -->
+    <section class="glass pieBand">
+      <svg id="pie" viewBox="0 0 320 320" role="img" aria-label="Pie chart of spending by category"></svg>
+      <div>
+        <h2>Where it went</h2>
+        <p class="hint">Choose a slice or a category to see its expenses below.</p>
+        <ul id="legend"></ul>
+      </div>
+    </section>
+
+    <!-- 4. BAR CHART -->
+    <section class="glass barBand">
+      <h2>Six months of spending</h2>
+      <p class="hint">Choose a bar to open that month.</p>
+      <div id="bars"></div>
+      <p class="barKey"><span id="ghostKey"><i class="ghostKey"></i>The month before</span><span id="paceKey"><i class="paceKey"></i>Where it was by today's date</span></p>
+    </section>
+    </div>
+
+    <!-- 5. SPENDING CALENDAR: one tile per day, brighter = more spent -->
+    <section class="glass heatBand">
+      <div>
+        <h2 id="streakTitle"></h2>
+        <p id="streak" class="big"></p>
+        <p id="streakHint"></p>
+        <dl>
+          <div><dt>No-spend days</dt><dd id="noSpend"></dd></div>
+          <div><dt>Longest streak</dt><dd id="longest"></dd></div>
+          <div><dt>Highest day</dt><dd id="highestDay"></dd></div>
+        </dl>
+      </div>
+      <div class="calendar">
+        <div class="weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <ol id="heatmap" aria-label="Spending on each day of the month"></ol>
+        <p class="heatKey"><i></i>No spend <span>Less<i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>More</span></p>
+      </div>
+    </section>
+
+    <!-- 6. LIST of expenses -->
+    <section id="listBand" class="glass listBand">
+      <div class="listHead">
+        <h2>Expenses</h2>
+        <input id="search" type="search" placeholder="Search notes" aria-label="Search notes">
+        <select id="filter" aria-label="Filter by category"></select>
+      </div>
+      <p id="narrowed" class="narrowed" hidden>
+        <i class="dot"></i><span aria-live="polite"></span>
+        <button id="showAll" type="button">Show all</button>
+      </p>
+      <ul id="list"></ul>
+      <p id="empty" hidden></p>
+    </section>
+  </main>
+
+  <footer class="glass">
+    <p>Your expenses are saved only in this browser. Download a backup to keep them safe.</p>
+    <div class="actions">
+      <button id="exportCsv" type="button">Download CSV</button>
+      <button id="backup" type="button">Download backup</button>
+      <label class="fileButton">Restore backup
+        <input id="restore" type="file" accept=".json,application/json">
+      </label>
+    </div>
+  </footer>
+
+  <div id="tip" role="presentation" hidden></div>
+  <div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
